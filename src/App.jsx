@@ -4,7 +4,7 @@ import { ANDROID_DATABASE_URL, getRestaurantDisplayName, getRootNode } from './f
 function money(value) {
   const price = Number(value);
   return Number.isFinite(price)
-    ? new Intl.NumberFormat('bs-BA', { style: 'currency', currency: 'EUR' }).format(price)
+    ? `${new Intl.NumberFormat('bs-BA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(price)} €`
     : '';
 }
 
