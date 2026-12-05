@@ -1,26 +1,83 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ANDROID_DATABASE_URL, getRestaurantDisplayName, getRootNode } from './firebase.js';
 
-function money(value) {
+function normalizeCurrency(value) {
+  const currency = String(value || '').trim().toUpperCase();
+  return ['EUR', 'USD', 'BAM', 'RSD'].includes(currency) ? currency : 'EUR';
+}
+
+function money(value, currency = 'EUR') {
   const price = Number(value);
-  return Number.isFinite(price)
-    ? `${new Intl.NumberFormat('bs-BA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(price)} €`
-    : '';
+  if (!Number.isFinite(price)) return '';
+  const selectedCurrency = normalizeCurrency(currency);
+  const fractionDigits = selectedCurrency === 'RSD' ? 0 : 2;
+  const locale = selectedCurrency === 'USD' ? 'en-US' : 'bs-BA';
+  const amount = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  }).format(price);
+  if (selectedCurrency === 'USD') return `$${amount}`;
+  if (selectedCurrency === 'BAM') return `${amount} KM`;
+  if (selectedCurrency === 'RSD') return `${amount} RSD`;
+  return `${amount} €`;
 }
 
 function App() {
   const slug = decodeURIComponent(window.location.pathname.split('/').filter(Boolean)[0] || '').trim();
   const rootNode = slug ? getRootNode(slug) : '';
-  // The MountainView public URL is an alias; its Firebase data lives under Restoran.
-  const databaseRootNode = rootNode.toLocaleLowerCase('bs') === 'mountainview'
-    ? 'Restoran'
-    : rootNode;
+  const databaseRootNode = rootNode;
   const [items, setItems] = useState([]);
   const [category, setCategory] = useState('Sve');
   const [menuType, setMenuType] = useState('food');
   const [loading, setLoading] = useState(Boolean(slug));
   const [error, setError] = useState('');
+  const [currency, setCurrency] = useState('EUR');
   const menuNode = menuType === 'drinks' ? 'Podaci1' : 'Podaci';
+
+  useEffect(() => {
+    if (!databaseRootNode) return undefined;
+    const controller = new AbortController();
+    const currencyPath = [databaseRootNode, 'AppSettings', 'currency']
+      .map(encodeURIComponent)
+      .join('/');
+    let eventStream;
+
+    setCurrency('EUR');
+
+    async function watchCurrency() {
+      try {
+        const response = await fetch(`${ANDROID_DATABASE_URL}/${currencyPath}.json`, {
+          headers: { Accept: 'application/json' },
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error(`Greška pri učitavanju valute (HTTP ${response.status}).`);
+        const value = await response.json();
+        if (!controller.signal.aborted) setCurrency(normalizeCurrency(value));
+      } catch {
+        // Dok Firebase postavka nije dostupna, meni ostaje prikazan u EUR.
+      }
+
+      if (controller.signal.aborted || typeof EventSource === 'undefined') return;
+      eventStream = new EventSource(`${ANDROID_DATABASE_URL}/${currencyPath}.json`);
+      const onCurrencyEvent = (event) => {
+        try {
+          const payload = JSON.parse(event.data);
+          const value = payload && typeof payload === 'object' && 'data' in payload
+            ? payload.data
+            : payload;
+          if (!controller.signal.aborted) setCurrency(normalizeCurrency(value));
+        } catch { /* Ignore malformed stream keep-alives or payloads. */ }
+      };
+      eventStream.addEventListener('put', onCurrencyEvent);
+      eventStream.addEventListener('patch', onCurrencyEvent);
+    }
+
+    watchCurrency();
+    return () => {
+      controller.abort();
+      if (eventStream) eventStream.close();
+    };
+  }, [databaseRootNode]);
 
   useEffect(() => {
     if (!databaseRootNode) return undefined;
@@ -245,7 +302,7 @@ function App() {
               </div>
               <div className="group-items">
                 {group.items.map((item) => <article className="item-card" key={item.id}>
-                  <div className="item-main"><h3>{item.name || 'Artikal'}</h3><strong>{money(item.price)}</strong></div>
+                  <div className="item-main"><h3>{item.name || 'Artikal'}</h3><strong>{money(item.price, currency)}</strong></div>
                   {item.description && <p className="description">{item.description}</p>}
                 </article>)}
               </div>
