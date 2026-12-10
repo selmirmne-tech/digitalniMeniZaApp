@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ANDROID_DATABASE_URL, getRestaurantDisplayName, getRootNode } from './firebase.js';
 
 function normalizeCurrency(value) {
@@ -28,6 +28,7 @@ function App() {
   const databaseRootNode = rootNode;
   const [items, setItems] = useState([]);
   const [category, setCategory] = useState('Sve');
+  const categoriesNavRef = useRef(null);
   const [menuType, setMenuType] = useState('food');
   const [loading, setLoading] = useState(Boolean(slug));
   const [error, setError] = useState('');
@@ -241,6 +242,7 @@ function App() {
   function selectMenuType(type) {
     setMenuType(type);
     setCategory('Sve');
+    categoriesNavRef.current?.scrollTo({ left: 0, behavior: 'smooth' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -297,7 +299,7 @@ function App() {
         {loading && <div className="message">Učitavam meni…</div>}
         {!loading && error && <div className="message error" role="alert">{error}</div>}
         {!loading && !error && items.length > 0 && <>
-          <nav className="categories" aria-label="Kategorije menija">
+          <nav ref={categoriesNavRef} className="categories" aria-label="Kategorije menija">
             {categories.map((name) => <button key={name} className={category === name ? 'selected' : ''} onClick={() => selectCategory(name)}>{name}</button>)}
           </nav>
           <section className="menu-groups">
