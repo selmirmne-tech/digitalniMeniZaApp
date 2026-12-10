@@ -238,6 +238,12 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  function selectMenuType(type) {
+    setMenuType(type);
+    setCategory('Sve');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   if (!slug) {
     return (
       <main className="landing">
@@ -263,7 +269,7 @@ function App() {
           <button
             className={`menu-type${menuType === 'food' ? ' selected' : ''}`}
             aria-pressed={menuType === 'food'}
-            onClick={() => setMenuType('food')}
+            onClick={() => selectMenuType('food')}
           >
             <span className="menu-type-icon-shell" aria-hidden="true">
               <svg className="menu-type-icon" viewBox="0 0 36 32">
@@ -277,7 +283,7 @@ function App() {
           <button
             className={`menu-type${menuType === 'drinks' ? ' selected' : ''}`}
             aria-pressed={menuType === 'drinks'}
-            onClick={() => setMenuType('drinks')}
+            onClick={() => selectMenuType('drinks')}
           >
             <span className="menu-type-icon-shell" aria-hidden="true">
               <svg className="menu-type-icon" viewBox="0 0 32 32">
